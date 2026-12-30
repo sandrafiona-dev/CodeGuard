@@ -1,0 +1,55 @@
+# Environments
+.venv/
+.venv-stage3/
+.stage3-wheelhouse/
+
+# Caches & test temp artifacts
+__pycache__/
+*.pyc
+*.py[cod]
+.pytest_cache/
+.pytest-basetemp-step2/
+.pytest-basetemp-*/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Logs
+*.log
+logs/
+
+# Raw data (large, re-downloadable — document the source in README instead)
+datasets/raw/
+
+# Generated embeddings and intermediate artifacts
+datasets/processed/step10_stage3_embeddings_v1/
+*.npy
+*.npz
+*.parquet
+*.feather
+
+# Secrets and private keys
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
+credentials.json
+
+# Trained model artifacts and checkpoints (regenerate, don't commit)
+models/*.bin
+models/*.pt
+models/*.pth
+models/*.ckpt
+models/*.onnx
+models/*.safetensors
+models/*.joblib
+models/*.pkl
+models/*.h5
+models/checkpoints/
