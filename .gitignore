@@ -53,3 +53,9 @@ models/*.joblib
 models/*.pkl
 models/*.h5
 models/checkpoints/
+models/metrics_model.txt
+models/metrics_model.json
+
+# Local ApacheJIT copies (no dataset licence, so do not redistribute)
+datasets/processed/step9_sample_commits.csv
+datasets/processed/step9_commit_results.csv
