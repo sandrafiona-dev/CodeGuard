@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
         "generate_codebert_embeddings.py",
         "run_codebert_embeddings.py",
         "train_metrics_model.py",
+        "prepare_commits.py",
+        "embed_commits.py",
     ],
 )
 def test_script_help_works_without_pythonpath(script):

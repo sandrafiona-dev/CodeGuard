@@ -1,4 +1,4 @@
-"""Load ApacheJIT for training, and repeat the Step 9 sample selection."""
+"""Load ApacheJIT for training, and select commits from it."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ REPOSITORY_OF_PROJECT = {
 PROJECTS_WITHOUT_USABLE_LABELS = ("apache/hadoop",)
 
 SAMPLE_SEED = 20261221
+SUBSET_SEED = 20261231
 
 
 class DatasetError(ValueError):
@@ -50,6 +51,17 @@ def load_apachejit(path: str | Path) -> pd.DataFrame:
     data["buggy"] = data["buggy"].astype(int)
     data["fix"] = data["fix"].astype(int)
     return data
+
+
+def select_training_subset(data: pd.DataFrame, per_repository: int) -> pd.DataFrame:
+    """Pick the same number of commits at random from each repository.
+
+    Labels are not looked at, so each repository keeps its natural share of
+    buggy commits. A smaller repository gives everything it has.
+    """
+    mixed = data.sample(frac=1, random_state=SUBSET_SEED)
+    chosen = mixed.groupby("repository", sort=True).head(per_repository)
+    return chosen.sort_index().reset_index(drop=True)
 
 
 def select_feasibility_sample(rows: list[dict]) -> list[dict]:
