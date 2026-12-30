@@ -1,8 +1,8 @@
 # CodeGuard: Explainable Software Defect Prediction Using Code Embeddings and Historical Metrics
 
-CodeGuard is a research-oriented software defect prediction system designed to identify defect-prone commits by combining semantic representations of Java code changes (CodeBERT embeddings) with historical/change-level software metrics, served through a FastAPI backend with planned LightGBM classification and SHAP explainability.
+CodeGuard is a research-oriented software defect prediction system designed to identify defect-prone commits by combining semantic representations of Java code changes (CodeBERT embeddings) with historical/change-level software metrics, served through a FastAPI backend with LightGBM classification (metrics-only model so far) and planned SHAP explainability.
 
-> **Project status:** Active development. The FastAPI repository-analysis service, ApacheJIT Stage 1 extraction, Stage 2 deterministic CodeBERT chunk planning, and Stage 3 controlled inference *preparation and validation* pipeline are implemented and tested (latest verified test result: **158 passed, 4 skipped**). Embedding generation, LightGBM model training, probability calibration, SHAP explanations, final evaluation, and the frontend UI have **not** been executed or completed yet.
+> **Project status:** Active development. The FastAPI repository-analysis service, ApacheJIT Stage 1 extraction, Stage 2 deterministic CodeBERT chunk planning, and Stage 3 controlled inference *preparation and validation* pipeline are implemented and tested (latest verified test result: **183 passed, 2 skipped**). A **metrics-only LightGBM model** is trained and evaluated across projects (see [Results so far](#results-so-far)). Embedding generation, the combined model, probability calibration, SHAP explanations, and the frontend UI have **not** been executed or completed yet.
 
 ---
 
@@ -57,7 +57,7 @@ ApacheJIT CSVs (local only, excluded from Git)
 [Step 10 - Stage 3] Controlled Frozen CPU Embedding Pipeline (prepared; not run)
           │  (manifest/tokenizer/repo verification, RAM guard, checkpoints)
           ▼
-[Planned] LightGBM Training, Calibration, Evaluation & SHAP Explanations
+[Metrics-only model implemented; combined model, calibration & SHAP planned]
           │
           ▼
 FastAPI Backend (implemented for repository analysis; model_loaded = false)
@@ -75,13 +75,13 @@ FastAPI Backend (implemented for repository analysis; model_loaded = false)
 - **Web API:** FastAPI, Uvicorn, Pydantic v2
 - **Git & Diff Inspection:** GitPython (`git` CLI under hardened, allowlisted environment settings)
 - **Tokenization / Model Interface:** Hugging Face `transformers`, `tokenizers`, `huggingface_hub` targeting `microsoft/codebert-base` (pinned revision `3b0952feddeffad0063f274080e3c23d75e7eb39`)
-- **Numerical & Data Utilities:** NumPy, Python `csv` / `hashlib`
+- **Numerical & Data Utilities:** NumPy, pandas, Python `csv` / `hashlib`
+- **Tabular Modeling & Metrics:** `lightgbm`, `scikit-learn` (metrics-only model)
 - **Testing:** `pytest` (with `httpx` / FastAPI `TestClient`)
 
 ### Pinned Dependencies for Planned Pipeline Components
 Listed in `backend/requirements.txt` but **not yet wired into completed training/serving workflows**:
 - **Deep Learning Inference:** PyTorch (`torch==2.14.1+cpu`, used by the Stage 3 loader once executed)
-- **Tabular Modeling & Metrics:** `lightgbm`, `scikit-learn`, `scipy`, `pandas`, `joblib`
 - **Explainability:** `shap`
 
 ---
@@ -112,6 +112,10 @@ CodeGuard/
 │   │   │   ├── java_change_extraction.py     # Stage 1 Java change extraction core
 │   │   │   ├── java_change_serialization.py  # Exact diff/source verification & serialization
 │   │   │   └── codebert_chunk_planning.py    # Stage 2 deterministic chunk planner
+│   │   ├── ml/
+│   │   │   ├── apachejit_dataset.py   # Dataset loading, repository groups, Step 9 sample selection
+│   │   │   ├── evaluation.py          # Cross-project and later-commits evaluation
+│   │   │   └── metrics_model.py       # Metrics-only LightGBM model, size baseline, save/load
 │   │   ├── schemas/
 │   │   │   ├── common.py              # Health and API info schemas
 │   │   │   └── project.py             # Request/response schemas for repo analysis
@@ -122,11 +126,13 @@ CodeGuard/
 │   │       └── codebert_embedding_generation.py # Stage 3 validation, inference & checkpointing
 │   ├── scripts/
 │   │   ├── inspect_apachejit.py       # Read-only ApacheJIT CSV validator
+│   │   ├── create_apachejit_sample.py # Recreates the local Step 9 sample and mapping files
+│   │   ├── train_metrics_model.py     # Evaluates, trains and saves the metrics-only model
 │   │   ├── extract_apachejit_sample.py       # Stage 1 runner for Step 9 150-row sample
 │   │   ├── plan_apachejit_chunks.py   # Stage 2 tokenizer-only chunk planner CLI
 │   │   ├── generate_codebert_embeddings.py   # Stage 3 preflight/input validation CLI (no model load)
 │   │   └── run_codebert_embeddings.py # Stage 3 explicit opt-in (--execute) CPU inference CLI
-│   └── tests/                         # 13 test modules (latest verified result: 158 passed, 4 skipped)
+│   └── tests/                         # 17 test modules (latest verified result: 183 passed, 2 skipped)
 ├── datasets/
 │   ├── raw/                           # Excluded from repository (download ApacheJIT locally)
 │   └── processed/                     # Publication-intended manifests vs. excluded/local artifacts:
@@ -139,6 +145,7 @@ CodeGuard/
 │       # - step9_commit_results.csv (contains verbatim ApacheJIT columns; redistribution rights unresolved)
 │       # Generated locally when executed (ignored by .gitignore):
 │       # - step10_stage3_embeddings_v1/ (not yet generated)
+├── results/                           # Scores written by train_metrics_model.py
 └── docs/
     ├── apachejit_dataset_assessment.md       # Step 8 acquisition, schema & checksum validation
     └── step9_repository_mapping_feasibility.md # Step 9 150-commit mapping & diff feasibility
@@ -159,13 +166,39 @@ CodeGuard/
 | Step 10 Stage 1: Java change extraction | **Implemented** | 150/150 commits succeeded; 839 Java file records with SHA-256 digests |
 | Step 10 Stage 2: CodeBERT chunk planning | **Implemented** | 144/150 commits planned (2,256 chunks); 6 excluded (`chunk_limit_exceeded`) |
 | Step 10 Stage 3: Controlled CPU inference pipeline | **Prepared (not run)** | Preflight validation, local model/tokenizer checks, RAM guard, checkpoint/resume implemented and unit-tested; **no embeddings generated yet** |
-| Automated backend test suite | **Passing** | Latest verified test result: `158 passed, 4 skipped` |
+| Automated backend test suite | **Passing** | Latest verified test result: `183 passed, 2 skipped` |
 | Embedding generation artifacts | **Not completed** | `datasets/processed/step10_stage3_embeddings_v1/` not present |
-| LightGBM training & calibration | **Planned** | Not yet implemented or executed |
+| Metrics-only LightGBM model | **Implemented** | Trained and tested across 13 repositories; see [Results so far](#results-so-far) |
+| Combined LightGBM model & calibration | **Planned** | Needs the CodeBERT embeddings |
 | SHAP explainability | **Planned** | Not yet implemented or executed |
-| Final evaluation & benchmarks | **Planned** | No model metrics available yet |
+| Final evaluation & ablation | **Planned** | Only the metrics-only scores exist so far |
 | Defect prediction API integration | **Planned** | `/api/v1/info` currently reports `model_loaded: false` |
 | Frontend web interface | **Planned** | Not yet created |
+
+---
+
+### Results so far
+
+Metrics-only LightGBM, tested on one repository at a time after training on the other 12. Each number is the plain average over 13 repositories, at a fixed 0.5 threshold with untuned settings. Per-repository scores are in [`results/`](results/).
+
+| Model | ROC-AUC | Precision | Recall | F1 | MCC |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Size baseline (lines changed only) | 0.760 | 0.550 | 0.712 | 0.603 | 0.356 |
+| **Metrics-only LightGBM** | **0.842** | 0.640 | 0.746 | 0.682 | 0.490 |
+| Size baseline, later commits only | 0.771 | 0.466 | 0.756 | 0.547 | 0.343 |
+| Metrics-only LightGBM, later commits only | 0.844 | 0.509 | 0.820 | 0.611 | 0.438 |
+
+- **Later commits only** is a stricter check: train on other repositories' commits before 1 January 2016, test on commits from that date onwards.
+- `apache/hadoop-hdfs` and `apache/hadoop-mapreduce` count as one repository, because they share the Hadoop code. The 11,964 `apache/hadoop` rows are left out, because every one is labeled clean. That leaves 94,710 commits.
+- F1 and precision depend on how many buggy commits a repository has, so do not compare them between projects or between the two test setups. For example, F1 is lowest for `apache/camel`, where only 14% of commits are buggy.
+
+Reproduce it from the repository root (about 25 seconds on 4 CPU cores; close other heavy programs, as it slows down a lot when the CPU is shared):
+
+```bash
+python backend/scripts/train_metrics_model.py
+```
+
+This rewrites `results/` and saves the model to `models/` (not committed).
 
 ---
 
@@ -183,6 +216,8 @@ CodeGuard uses the **ApacheJIT** dataset:
 ---
 
 ## 9. Dataset Download and Reproduction Instructions
+
+> **Only want to train the metrics-only model?** You need just one file (about 16 MB), [`apachejit_total.csv`](https://zenodo.org/records/5907002/files/apachejit_total.csv?download=1), saved as `datasets/raw/apachejit/apachejit_total.csv`. The steps below are for the full pipeline.
 
 1. Download the replication archive from the official Zenodo record (`5907002` / linked update `5907847`).
 2. Extract the four CSV files into `datasets/raw/apachejit/` without modifying their contents:
@@ -202,10 +237,13 @@ CodeGuard uses the **ApacheJIT** dataset:
    python backend/scripts/inspect_apachejit.py
    ```
 
-4. **Repository-backed pipeline stages** require bare/local clones of the mapped public Apache GitHub repositories under a single allowlisted directory configured via `CODEGUARD_REPOSITORY_ROOT` (note that `apache/hadoop`, `apache/hadoop-hdfs`, and `apache/hadoop-mapreduce` all map to `apache/hadoop`). Running Stage 1 also requires generating the local Step 9 sample and mapping CSVs (`step9_sample_commits.csv` and `step9_commit_results.csv`) using the sampling procedure documented in [docs/step9_repository_mapping_feasibility.md](docs/step9_repository_mapping_feasibility.md) (`seed=20261221`), since those verbatim ApacheJIT-derived files are excluded from the initial public release.
+4. **Repository-backed pipeline stages** require bare/local clones of the mapped public Apache GitHub repositories under a single allowlisted directory configured via `CODEGUARD_REPOSITORY_ROOT` (note that `apache/hadoop`, `apache/hadoop-hdfs`, and `apache/hadoop-mapreduce` all map to `apache/hadoop`). Stage 1 also needs two local Step 9 files, which `create_apachejit_sample.py` recreates from `apachejit_total.csv` (`seed=20261221`). They copy ApacheJIT columns, so they are not committed.
 
    **Windows (PowerShell):**
    ```powershell
+   # Step 9 sample and repository mapping
+   python backend\scripts\create_apachejit_sample.py
+
    # Stage 1 extraction (requires local Step 9 sample & mapping CSVs)
    python backend\scripts\extract_apachejit_sample.py --repository-root "C:\path\to\apache-repos" --overwrite
 
@@ -218,6 +256,9 @@ CodeGuard uses the **ApacheJIT** dataset:
 
    **Linux / macOS (Bash):**
    ```bash
+   # Step 9 sample and repository mapping
+   python backend/scripts/create_apachejit_sample.py
+
    # Stage 1 extraction (requires local Step 9 sample & mapping CSVs)
    python backend/scripts/extract_apachejit_sample.py --repository-root /path/to/apache-repos --overwrite
 
@@ -331,7 +372,7 @@ With an explicit writable `--basetemp` (if needed):
 pytest backend/tests --basetemp=.pytest-tmp
 ```
 
-**Latest verified test result:** **`158 passed, 4 skipped`** (with 1 non-blocking `StarletteDeprecationWarning` regarding `httpx` / `httpx2` in `TestClient`).
+**Latest verified test result:** **`183 passed, 2 skipped`** (with 1 non-blocking `StarletteDeprecationWarning` regarding `httpx` / `httpx2` in `TestClient`).
 
 ---
 
@@ -339,7 +380,7 @@ pytest backend/tests --basetemp=.pytest-tmp
 
 - Execute controlled Stage 3 frozen CPU CodeBERT embedding generation on the validated 144-commit / 2,256-chunk scope.
 - Scale extraction and chunk planning beyond the initial 150-commit feasibility sample while preserving leak-free train/test separation.
-- Train and tune **LightGBM** baselines (metrics-only vs. embeddings-only vs. hybrid features).
+- Train the embeddings-only and hybrid **LightGBM** models and compare them with the metrics-only model on the same commits.
 - Apply **probability calibration** and report comprehensive defect-prediction evaluation metrics.
 - Integrate **SHAP** explanations for global and commit-level feature attributions.
 - Wire trained artifacts and prediction endpoints into the FastAPI backend (`model_loaded: true`).
@@ -356,7 +397,7 @@ pytest backend/tests --basetemp=.pytest-tmp
 - **Apache Hadoop labels:** In `apachejit_total.csv`, all `11,964` rows for `apache/hadoop` are labeled `buggy=False`; `apache/hadoop-hdfs` and `apache/hadoop-mapreduce` supply buggy examples within the same monorepo.
 - **Stage 2 exclusions:** `6` of the `150` sampled commits exceed the configured chunk limit and are explicitly excluded from Stage 3 planning.
 - **Upstream label noise:** ApacheJIT `buggy` labels are used as published; commit resolution verifies availability, not SZZ ground-truth correctness.
-- **No model evaluation yet:** No embeddings, trained models, calibrated probabilities, or SHAP explanations exist in this repository yet.
+- **Only the metrics-only model is evaluated:** No embeddings, combined model, calibrated probabilities, or SHAP explanations exist yet. The model's output is a risk score, not a calibrated probability.
 - **Windows default paths:** `backend/scripts/run_codebert_embeddings.py` defaults model/tokenizer paths to a Windows `AppData\Local` layout under `Path.home()`; pass `--model-dir` and `--tokenizer-dir` explicitly on other platforms.
 - **Unresolved upstream dataset license:** ApacheJIT's Zenodo record omits a license field; raw CSVs and verbatim Step 9 sample/results CSVs are excluded from the initial public release until reuse rights are clarified.
 

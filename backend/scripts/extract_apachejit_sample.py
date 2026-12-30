@@ -5,7 +5,10 @@ from __future__ import annotations
 import argparse
 import os
 from collections import Counter
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.services.apachejit_extraction import extract_sample
 

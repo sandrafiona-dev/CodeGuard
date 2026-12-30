@@ -1,0 +1,40 @@
+{
+  "commits": 94710,
+  "repositories": 13,
+  "decision_threshold": 0.5,
+  "later_commits_cutoff": "2016-01-01",
+  "average_scores": {
+    "size_baseline": {
+      "repositories": 13,
+      "roc_auc": 0.7598,
+      "precision": 0.5495,
+      "recall": 0.7119,
+      "f1": 0.6029,
+      "mcc": 0.356
+    },
+    "metrics_model": {
+      "repositories": 13,
+      "roc_auc": 0.842,
+      "precision": 0.6403,
+      "recall": 0.7463,
+      "f1": 0.6816,
+      "mcc": 0.4902
+    },
+    "size_baseline_later_commits": {
+      "repositories": 13,
+      "roc_auc": 0.7713,
+      "precision": 0.4658,
+      "recall": 0.7558,
+      "f1": 0.5472,
+      "mcc": 0.3431
+    },
+    "metrics_model_later_commits": {
+      "repositories": 13,
+      "roc_auc": 0.8443,
+      "precision": 0.509,
+      "recall": 0.82,
+      "f1": 0.6105,
+      "mcc": 0.4383
+    }
+  }
+}
